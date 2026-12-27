@@ -1,0 +1,23 @@
+# For trying the service on your own machine. ACCEPT_EULA accepts Microsoft's licence for SQL Server
+# Developer edition, which is free and not for production.
+services:
+  db:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD to at least 8 characters with capitals, digits and a symbol}
+    healthcheck:
+      test: /opt/mssql-tools18/bin/sqlcmd -C -U sa -P "$$MSSQL_SA_PASSWORD" -Q "SELECT 1"
+      interval: 5s
+      retries: 30
+  ledger:
+    build: .
+    depends_on:
+      db: {condition: service_healthy}
+    environment:
+      SPRING_PROFILES_ACTIVE: demo
+      DB_URL: jdbc:sqlserver://db:1433;encrypt=true;trustServerCertificate=true
+      DB_PASSWORD: ${DB_PASSWORD}
+      BANK_FILES: /bank-files
+    volumes: ["./bank-files:/bank-files:ro"]
+    ports: ["127.0.0.1:8080:8080"]

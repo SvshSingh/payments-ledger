@@ -1,0 +1,9 @@
+# Sample users for trying the service on your own machine. Never use this profile anywhere else.
+spring.flyway.locations: classpath:db/migration,classpath:db/demo
+ledger:
+  jwt-key: demo-key-for-local-use-only-0123456789
+  users:
+    - {name: asha, password: "{noop}asha-demo", roles: [CUSTOMER]}
+    - {name: ravi, password: "{noop}ravi-demo", roles: [CUSTOMER]}
+    - {name: tina, password: "{noop}tina-demo", roles: [TELLER]}
+    - {name: omar, password: "{noop}omar-demo", roles: [OPERATIONS]}

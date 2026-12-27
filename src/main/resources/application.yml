@@ -1,0 +1,22 @@
+spring:
+  application.name: ledger
+  datasource:
+    url: ${DB_URL:jdbc:sqlserver://localhost:1433;encrypt=true;trustServerCertificate=true}
+    username: ${DB_USER:sa}
+    password: ${DB_PASSWORD:}
+  batch:
+    job.enabled: false # started by the schedule or an operator, not at start-up
+    jdbc.initialize-schema: always
+  mvc.problemdetails.enabled: true
+
+server.shutdown: graceful
+management.endpoints.web.exposure.include: health,metrics
+
+# One JSON object per line, in the format Elasticsearch and Kibana expect.
+logging.structured.format.console: ecs
+
+ledger:
+  jwt-key: ${JWT_KEY:}
+  bank-files: ${BANK_FILES:bank-files}
+  reconcile-at: "0 0 2 * * *"
+  users: []
