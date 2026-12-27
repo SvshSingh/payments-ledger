@@ -3,6 +3,7 @@ package com.svshsingh.ledger.reconciliation;
 import com.svshsingh.ledger.LedgerProperties;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -23,6 +24,8 @@ import org.springframework.batch.core.JobParametersBuilder;
 import org.springframework.batch.core.launch.JobLauncher;
 import org.springframework.batch.core.repository.JobExecutionAlreadyRunningException;
 import org.springframework.batch.core.repository.JobInstanceAlreadyCompleteException;
+import org.springframework.dao.ConcurrencyFailureException;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
@@ -81,7 +84,8 @@ class ReconciliationService {
       log.info("Reconciled {}", day);
     } catch (JobInstanceAlreadyCompleteException e) {
       log.info("{} was already reconciled with this file", day);
-    } catch (JobExecutionAlreadyRunningException e) {
+    } catch (JobExecutionAlreadyRunningException | ConcurrencyFailureException | DuplicateKeyException e) {
+      // The last two: another copy registered this run at the same moment.
       throw new ResponseStatusException(HttpStatus.CONFLICT, "This run is already in progress");
     } catch (JobExecutionException e) {
       throw new IllegalStateException(e);
@@ -95,7 +99,7 @@ class ReconciliationService {
       if (!firstLine.equals(BankLine.HEADER)) {
         throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY, "The file must start with " + BankLine.HEADER);
       }
-      digest.transferTo(java.io.OutputStream.nullOutputStream());
+      digest.transferTo(OutputStream.nullOutputStream());
       return HexFormat.of().formatHex(digest.getMessageDigest().digest());
     } catch (IOException e) {
       throw new UncheckedIOException(e);

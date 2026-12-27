@@ -202,6 +202,27 @@ class LedgerIT {
   }
 
   @Test
+  void aFailedRunCanBeRepeated() throws IOException {
+    bankFile(UUID.randomUUID() + ",5,GBP", UUID.randomUUID() + ",6,GBP");
+    db.sql("EXEC sp_rename 'mismatch', 'mismatch_away'").update();
+    try {
+      assertThat(reconcile()).isEqualTo(500); // the file is loaded, the comparison fails
+    } finally {
+      db.sql("EXEC sp_rename 'mismatch_away', 'mismatch'").update();
+    }
+    assertThat(reconcile()).isEqualTo(204);
+    assertThat(db.sql("SELECT COUNT(*) FROM bank_line").query(Integer.class).single()).isEqualTo(2);
+    assertThat(mismatches()).hasSize(2);
+  }
+
+  @Test
+  void runsStartedTogetherDoTheWorkOnce() throws Exception {
+    bankFile(UUID.randomUUID() + ",5,GBP", UUID.randomUUID() + ",6,GBP");
+    assertThat(together(6, i -> reconcile())).contains(204).containsOnly(204, 409);
+    assertThat(mismatches()).hasSize(2);
+  }
+
+  @Test
   void saysWhyItCannotReconcile() throws IOException {
     Files.deleteIfExists(files.resolve(YESTERDAY + ".csv"));
     assertThat(reconcile()).isEqualTo(404);

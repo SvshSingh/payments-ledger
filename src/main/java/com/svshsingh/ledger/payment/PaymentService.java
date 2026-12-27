@@ -4,7 +4,10 @@ import static org.springframework.http.HttpStatus.NOT_FOUND;
 import static org.springframework.http.HttpStatus.UNPROCESSABLE_ENTITY;
 
 import io.micrometer.core.instrument.MeterRegistry;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Stream;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionOperations;
@@ -47,15 +50,14 @@ public class PaymentService {
   }
 
   private Payment transfer(Payer payer, String key, PaymentRequest r) {
-    int order = r.from().compareTo(r.to());
-    if (order == 0) {
+    if (r.from().equals(r.to())) {
       throw new PaymentRejected(UNPROCESSABLE_ENTITY, "The two accounts are the same");
     }
     // Everyone locks in the same order. Otherwise A->B and B->A could each hold one account and wait for the other.
-    Account first = find(order < 0 ? r.from() : r.to());
-    Account second = find(order < 0 ? r.to() : r.from());
-    Account from = order < 0 ? first : second;
-    Account to = order < 0 ? second : first;
+    Map<String, Account> locked = new HashMap<>();
+    Stream.of(r.from(), r.to()).sorted().forEach(number -> locked.put(number, find(number)));
+    Account from = locked.get(r.from());
+    Account to = locked.get(r.to());
 
     if (!from.mayBeDebitedBy(payer)) {
       throw unknown(r.from()); // the same answer as for an account that does not exist
